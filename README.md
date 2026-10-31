@@ -103,10 +103,40 @@ Each script can be run independently:
 ./install-agentic-operator.sh       # Deploy agentic operator
 ./install-cluster-update-console.sh # Build + deploy cluster-update-console-plugin
 ./install-cvo.sh                    # Build + deploy dev CVO (standalone, not in install-all)
+./deploy-mock-graph.sh              # Deploy mock Cincinnati graph for CVO upgrade testing
 ./configure-llm.sh                  # Configure agentic LLM provider + Agent CR
 ./ols-configure-llm.sh              # Configure OLS LLM provider + OLSConfig CR
 ./uninstall.sh                      # Tear down everything
 ```
+
+## Mock Cincinnati Graph
+
+After deploying a dev CVO (`install-cvo.sh`), you may need upgrade paths that don't
+exist in the real Cincinnati graph. `deploy-mock-graph.sh` deploys a Cincinnati-compatible
+graph service on the cluster with real release images as upgrade targets.
+
+```bash
+# Interactive — picks source, filters versions, selects targets
+./deploy-mock-graph.sh
+
+# CI releases matching 5.0
+./deploy-mock-graph.sh --from-ci --hint 5.0
+
+# Stable GA/EUS releases
+./deploy-mock-graph.sh --from-stable --hint 4.17
+
+# Dev-preview ec builds
+./deploy-mock-graph.sh --from-mirror --hint 5.1
+
+# Preview staged files without deploying
+./deploy-mock-graph.sh --from-ci --hint 5.0 --dry-run
+
+# Tear down and restore clusterversion
+./deploy-mock-graph.sh --delete
+```
+
+The script stages all manifests in `.mock-graph/` for inspection before applying.
+Supports 1-4 upgrade targets per deployment.
 
 ## Uninstall
 
