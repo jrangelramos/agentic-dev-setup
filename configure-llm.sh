@@ -37,7 +37,7 @@ Required environment variables:
 Optional environment variables:
 
   --vertex-anthropic:
-    VERTEX_MODEL                Model name (default: claude-opus-4-6)
+    VERTEX_MODEL                Model name (default: claude-opus-4-8)
 
   --vertex-google:
     VERTEX_MODEL                Model name (default: gemini-2.5-flash)
@@ -127,7 +127,7 @@ case "${PROVIDER}" in
 
         export VERTEX_PROJECT
         export VERTEX_REGION
-        export VERTEX_MODEL="${VERTEX_MODEL:-claude-opus-4-6}"
+        export VERTEX_MODEL="${VERTEX_MODEL:-claude-opus-4-8}"
 
         lib::step "Creating Vertex AI credentials secret..."
         oc create secret generic llm-creds-vertex \
