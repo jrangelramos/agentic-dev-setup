@@ -535,6 +535,9 @@ lib::step "Patching clusterversion upstream..."
 
 UPSTREAM_URL="http://${ROUTE_HOST}"
 
+# CVO needs a moment to settle before accepting the new graph.
+sleep 5
+
 oc patch clusterversion version --type merge \
     -p "{\"spec\":{\"upstream\":\"${UPSTREAM_URL}\",\"channel\":\"mock-upgrade\"}}" \
     2>&1 | grep -v "^Warning:" >&2
