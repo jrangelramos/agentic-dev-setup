@@ -312,6 +312,27 @@ if [[ "$SOURCE" == "ci" ]]; then
     fi
 fi
 
+# -- Resolve payloads to digests ----------------------------------------------
+# CVO signature verification requires release images pinned by digest
+# (@sha256:...), not a mutable tag. Resolve any tag-based payload now.
+
+lib::step "Resolving target images to digests..."
+
+for i in "${!PICKED_PAYLOADS[@]}"; do
+    ref="${PICKED_PAYLOADS[$i]}"
+    if [[ "$ref" == *"@sha256:"* ]]; then
+        continue
+    fi
+    digest=$(oc image info "$ref" -o json 2>/dev/null | jq -r '.digest // empty')
+    if [[ -z "$digest" ]]; then
+        lib::log_error "Could not resolve digest for ${ref}"
+        lib::log_error "The image may not be accessible. Check your pull credentials."
+        exit 1
+    fi
+    PICKED_PAYLOADS[$i]="${ref%:*}@${digest}"
+    lib::log_success "${PICKED_VERSIONS[$i]} → @${digest:0:19}..."
+done
+
 # -- Build graph JSON ----------------------------------------------------------
 
 lib::step "Building Cincinnati graph..."
