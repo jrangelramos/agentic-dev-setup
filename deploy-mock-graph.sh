@@ -232,7 +232,7 @@ for i in "${!VERSIONS[@]}"; do
     printf "  %3d) %s\n" "$((i + 1))" "${VERSIONS[$i]}" >&2
 done
 echo "" >&2
-read -rp "  Select targets (comma-separated, e.g. 1,3,4) [max 4]: " choices
+read -rp "  Select targets (comma-separated, e.g. 1,3,4) [max 8]: " choices
 
 IFS=',' read -ra picks <<< "$choices"
 PICKED_VERSIONS=()
@@ -253,8 +253,8 @@ if [[ ${#PICKED_VERSIONS[@]} -eq 0 ]]; then
     lib::log_error "No targets selected."
     exit 1
 fi
-if [[ ${#PICKED_VERSIONS[@]} -gt 4 ]]; then
-    lib::log_error "Too many targets (max 4)."
+if [[ ${#PICKED_VERSIONS[@]} -gt 8 ]]; then
+    lib::log_error "Too many targets (max 8)."
     exit 1
 fi
 
