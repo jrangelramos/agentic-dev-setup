@@ -1,0 +1,106 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mock-graph
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mock-graph-config
+  namespace: mock-graph
+data:
+  graph.json: ""   # set at deploy time
+  nginx.conf: |
+    server {
+        listen 8080;
+        server_name _;
+        location / {
+            default_type application/json;
+            root /data;
+            try_files /graph.json =404;
+        }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-graph
+  namespace: mock-graph
+  labels:
+    app: mock-graph
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mock-graph
+  template:
+    metadata:
+      labels:
+        app: mock-graph
+      annotations:
+        mock-graph/config-hash: ""   # set at deploy time
+    spec:
+      containers:
+      - name: nginx
+        image: docker.io/nginxinc/nginx-unprivileged:1.27-alpine
+        ports:
+        - containerPort: 8080
+        volumeMounts:
+        - name: config
+          mountPath: /etc/nginx/conf.d
+          readOnly: true
+        - name: data
+          mountPath: /data
+          readOnly: true
+        resources:
+          limits:
+            cpu: 100m
+            memory: 64Mi
+          requests:
+            cpu: 10m
+            memory: 16Mi
+      volumes:
+      - name: config
+        configMap:
+          name: mock-graph-config
+          items:
+          - key: nginx.conf
+            path: default.conf
+      - name: data
+        configMap:
+          name: mock-graph-config
+          items:
+          - key: graph.json
+            path: graph.json
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-graph
+  namespace: mock-graph
+  labels:
+    app: mock-graph
+spec:
+  selector:
+    app: mock-graph
+  ports:
+  - port: 8080
+    targetPort: 8080
+    protocol: TCP
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: mock-graph
+  namespace: mock-graph
+  labels:
+    app: mock-graph
+spec:
+  to:
+    kind: Service
+    name: mock-graph
+  port:
+    targetPort: 8080
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Allow

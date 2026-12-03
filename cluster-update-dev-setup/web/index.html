@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cluster Update Dev Setup</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Cluster Update Dev Setup</h1>
+    <ul id="status"></ul>
+  </header>
+
+  <nav>
+    <button data-tab="guide" class="active">1. Guide</button>
+    <button data-tab="operator">2. Operator</button>
+    <button data-tab="llm">3. LLM</button>
+    <button data-tab="graph">4. Mock graph</button>
+    <button data-tab="cvo">5. CVO check</button>
+  </nav>
+
+  <main>
+    <section id="guide" class="tab active">
+      <div id="guide-content">Loading guide…</div>
+    </section>
+
+    <section id="operator" class="tab">
+      <h2>Install the Lightspeed Agentic Operator</h2>
+      <p>Deploys the operator into <code>openshift-lightspeed</code> using pre-built images.
+         This takes a few minutes. You can safely run it again.</p>
+      <button class="primary" id="install-operator">Install operator</button>
+    </section>
+
+    <section id="llm" class="tab">
+      <h2>Configure the LLM</h2>
+      <p>Choose the AI provider the agent should use. Your key is stored only as a Secret in the cluster.</p>
+      <form id="llm-form">
+        <label for="provider">Provider</label>
+        <select id="provider" name="provider">
+          <option value="anthropic">Anthropic (API key)</option>
+          <option value="vertex-anthropic">Anthropic on Google Vertex AI</option>
+          <option value="openai">OpenAI (API key)</option>
+        </select>
+
+        <fieldset data-provider="anthropic">
+          <label>Anthropic API key</label>
+          <input type="password" name="ANTHROPIC_API_KEY" required>
+          <label>API base URL</label>
+          <input type="url" name="ANTHROPIC_BASE_URL" value="https://api.anthropic.com" required>
+          <label>Model</label>
+          <input type="text" name="ANTHROPIC_MODEL" value="claude-opus-5-5" required>
+        </fieldset>
+
+        <fieldset data-provider="vertex-anthropic">
+          <label>Google Cloud project ID</label>
+          <input type="text" name="VERTEX_PROJECT" required>
+          <label>Region</label>
+          <input type="text" name="VERTEX_REGION" value="us-east5" required>
+          <label>Model</label>
+          <input type="text" name="VERTEX_MODEL" value="claude-opus-4-8" required>
+          <label>Service account key (JSON file)</label>
+          <input type="file" name="credentials" accept=".json,application/json" required>
+          <p class="hint">Ask your admin for the service account JSON key file.</p>
+        </fieldset>
+
+        <fieldset data-provider="openai">
+          <label>OpenAI API key</label>
+          <input type="password" name="OPENAI_API_KEY" required>
+          <label>Model</label>
+          <input type="text" name="OPENAI_MODEL" value="gpt-5.4" required>
+        </fieldset>
+
+        <button class="primary" type="submit">Configure LLM</button>
+      </form>
+    </section>
+
+    <section id="graph" class="tab">
+      <h2>Mock Cincinnati graph</h2>
+      <p>Offers fake upgrades to this cluster: you pick real release versions and the cluster
+         will list them as available updates. Current version: <strong id="graph-current">…</strong></p>
+
+      <label>Where should the versions come from?</label>
+      <div class="sources">
+        <label><input type="radio" name="source" value="stable" checked> <b>Stable</b><br>
+          <span class="hint">GA &amp; EUS releases (standard pull-secret)</span></label>
+        <label><input type="radio" name="source" value="mirror"> <b>Dev-preview</b><br>
+          <span class="hint">ec builds (standard pull-secret)</span></label>
+        <label><input type="radio" name="source" value="ci"> <b>CI</b><br>
+          <span class="hint">nightly / pre-release (needs CI credentials)</span></label>
+      </div>
+      <p id="ci-warning" class="warning" hidden>⚠ This cluster's pull-secret has no credentials for
+        <code>registry.ci.openshift.org</code>. The graph will deploy, but the cluster won't be able to
+        download CI releases. Prefer <b>Stable</b> or <b>Dev-preview</b>.</p>
+
+      <label for="prefix">Version starts with</label>
+      <div class="row">
+        <input type="text" id="prefix">
+        <button id="search">Search</button>
+      </div>
+
+      <div id="versions"></div>
+      <p class="hint" id="selected-count"></p>
+
+      <button id="preview" class="secondary-neutral">Preview graph</button>
+      <button class="primary" id="deploy-graph">Deploy mock graph</button>
+      <button class="secondary" id="remove-graph">Remove mock graph</button>
+      <pre id="graph-preview" hidden></pre>
+    </section>
+
+    <section id="cvo" class="tab">
+      <h2>Cluster Version Operator check</h2>
+      <p>The agentic update flow and the <b>Cluster Update</b> console page only work when the
+         release the CVO runs from contains two extra images. This page checks them.</p>
+      <table id="cvo-checks"><tr><td>Checking…</td></tr></table>
+      <div id="cvo-advice"></div>
+      <button class="secondary-neutral" id="cvo-recheck">Check again</button>
+      <button class="primary" id="cvo-restart">Restart CVO</button>
+      <p class="hint">Restart scales the CVO down to 0 and back up to 1. The CVO reads these images
+         only when it starts, so restart it after changing its release image.</p>
+    </section>
+
+    <section id="log-panel" hidden>
+      <h3 id="log-title"></h3>
+      <pre id="log"></pre>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

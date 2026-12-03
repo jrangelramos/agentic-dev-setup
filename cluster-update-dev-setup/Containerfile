@@ -1,0 +1,29 @@
+# Build from the repo root:
+#   podman build -f cluster-update-dev-setup/Containerfile -t <image> .
+
+FROM docker.io/library/golang:1.26 AS build
+ARG OPERATOR_REF=main
+WORKDIR /src
+COPY cluster-update-dev-setup/go.mod cluster-update-dev-setup/go.sum ./
+RUN go mod download
+COPY cluster-update-dev-setup/ ./
+RUN CGO_ENABLED=0 go build -o /out/server .
+RUN git clone --depth 1 --branch "${OPERATOR_REF}" \
+        https://github.com/openshift/lightspeed-agentic-operator /out/lightspeed-agentic-operator \
+    && rm -rf /out/lightspeed-agentic-operator/.git
+RUN curl -sSL https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable/openshift-client-linux.tar.gz \
+    | tar -xz -C /out oc
+
+FROM registry.access.redhat.com/ubi9/ubi-minimal
+RUN microdnf install -y bash jq gettext python3 openssl tar gzip findutils \
+    && microdnf clean all
+COPY --from=build /out/oc /usr/local/bin/oc
+COPY --from=build /out/server /usr/local/bin/cluster-update-dev-setup
+COPY --from=build /out/lightspeed-agentic-operator /opt/lightspeed-agentic-operator
+COPY _lib.sh install-agentic-operator.sh configure-llm.sh /opt/agentic-dev-setup/
+COPY templates/ /opt/agentic-dev-setup/templates/
+ENV HOME=/tmp \
+    SCRIPTS_DIR=/opt/agentic-dev-setup \
+    AGENTIC_OPERATOR_DIR=/opt/lightspeed-agentic-operator
+USER 1001
+ENTRYPOINT ["/usr/local/bin/cluster-update-dev-setup"]
