@@ -54,6 +54,7 @@ In the console, project **cvo-dev**:
 | `graph.go`, `mockgraph/` | Native reimplementation of `deploy-mock-graph.sh` (the script is interactive) |
 | `cvo.go`, `cvocheck/` | CVO check tab: skills / console-plugin images in the CVO release payload, CVO restart |
 | `registry/` | Reads images with the cluster pull-secret (+ app token for the internal registry) |
+| `build.go` | Build & install tab: clones repos (default branch or PR), runs install-skills.sh, install-cluster-update-console.sh, install-cvo.sh with `BUILD_IN_CLUSTER=1` |
 | `web/` | Vanilla HTML/CSS/JS UI, embedded in the binary |
 | `deploy/` | The YAML users paste into the console |
 | `Containerfile` | Image with the app, `oc`, the repo scripts and the agentic operator quickstart |

@@ -18,6 +18,7 @@
     <button data-tab="llm">3. LLM</button>
     <button data-tab="graph">4. Mock graph</button>
     <button data-tab="cvo">5. CVO check</button>
+    <button data-tab="build">6. Build &amp; install</button>
   </nav>
 
   <main>
@@ -118,6 +119,33 @@
       <button class="primary" id="cvo-restart">Restart CVO</button>
       <p class="hint">Restart scales the CVO down to 0 and back up to 1. The CVO reads these images
          only when it starts, so restart it after changing its release image.</p>
+    </section>
+
+    <section id="build" class="tab">
+      <div class="danger">⚠️ <b>DEV ONLY tool, DEV ONLY tab.</b> Don't use it on a production cluster
+        or on a demo / customer-facing cluster. It replaces the cluster's Cluster Version Operator
+        with one built from source.</div>
+      <h2>Build &amp; install from source</h2>
+      <p>Builds the selected components <b>in the cluster</b> from GitHub (default branch or a pull request)
+         and installs a dev CVO that uses them. Takes about 10–20 minutes.</p>
+      <table id="build-rows">
+        <tr><th>Build</th><th>Repository</th><th>Source</th></tr>
+        <tr data-key="skills">
+          <td><input type="checkbox" checked></td><td>openshift/agentic-skills</td>
+          <td class="ref"><label><input type="radio" name="ref-skills" value="main" checked> main</label>
+            <label><input type="radio" name="ref-skills" value="pr"> PR #</label> <input type="text" class="pr" size="6"></td></tr>
+        <tr data-key="plugin">
+          <td><input type="checkbox" checked></td><td>openshift/cluster-update-console-plugin</td>
+          <td class="ref"><label><input type="radio" name="ref-plugin" value="main" checked> main</label>
+            <label><input type="radio" name="ref-plugin" value="pr"> PR #</label> <input type="text" class="pr" size="6"></td></tr>
+        <tr data-key="cvo">
+          <td><input type="checkbox" checked disabled title="The CVO is always rebuilt"></td><td>openshift/cluster-version-operator</td>
+          <td class="ref"><label><input type="radio" name="ref-cvo" value="main" checked> main</label>
+            <label><input type="radio" name="ref-cvo" value="pr"> PR #</label> <input type="text" class="pr" size="6"></td></tr>
+      </table>
+      <p class="hint" id="build-hint">Unchecked components keep the image from the current release.
+         The order is: skills → console plugin → CVO.</p>
+      <button class="primary" id="build-install">Build &amp; install</button>
     </section>
 
     <section id="log-panel" hidden>

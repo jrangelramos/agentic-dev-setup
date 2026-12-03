@@ -62,13 +62,7 @@ else
     lib::setup_registry "${PLUGIN_NAMESPACE}"
 
     lib::step "Building and pushing ${PLUGIN_NAME}..."
-    local_tag="${_REGISTRY}/${PLUGIN_NAMESPACE}/${PLUGIN_NAME}:dev"
-    podman build -t "${local_tag}" -f "${CLUSTER_UPDATE_DIR}/Dockerfile" "${CLUSTER_UPDATE_DIR}" >&2
-    oc create imagestream "${PLUGIN_NAME}" -n "${PLUGIN_NAMESPACE}" >/dev/null 2>&1 || true
-    podman push --tls-verify=false "${local_tag}" >&2
-
-    CLUSTER_UPDATE_IMAGE="image-registry.openshift-image-registry.svc:5000/${PLUGIN_NAMESPACE}/${PLUGIN_NAME}:dev"
-    lib::log_success "${PLUGIN_NAME} → ${CLUSTER_UPDATE_IMAGE}"
+    CLUSTER_UPDATE_IMAGE=$(lib::build_and_push "${PLUGIN_NAME}" "${CLUSTER_UPDATE_DIR}" "Dockerfile" "${PLUGIN_NAMESPACE}")
 
     # Grant image-puller so CVO-deployed pods can pull from this namespace.
     lib::step "Granting image-puller access..."

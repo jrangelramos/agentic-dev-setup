@@ -35,6 +35,9 @@ Options:
 Environment variables:
   CVO_DIR              Path to cluster-version-operator repo (default: ../cluster-version-operator)
   AGENTIC_NAMESPACE    Namespace where agentic-skills image lives (default: openshift-lightspeed)
+  SKILLS_IMAGE         Override the agentic-skills image (default: detected in the internal registry)
+  CONSOLE_PLUGIN_IMAGE Override the console plugin image (default: detected in the internal registry)
+  BUILD_IN_CLUSTER     Build with an OpenShift build instead of local go + podman
 EOF
 }
 
@@ -53,7 +56,9 @@ lib::dev_disclaimer
 
 lib::subheading "Dev CVO (full release manifest)"
 lib::step "Checking prerequisites..."
-for cmd in oc go podman jq gzip; do
+REQUIRED_CMDS=(oc go podman jq gzip)
+[[ -n "${BUILD_IN_CLUSTER:-}" ]] && REQUIRED_CMDS=(oc git jq)
+for cmd in "${REQUIRED_CMDS[@]}"; do
     lib::require_cmd "${cmd}"
 done
 lib::require_oc_login
@@ -119,36 +124,42 @@ fi
 
 # -- Set up registry -----------------------------------------------------------
 
-lib::step "Setting up internal registry..."
+if [[ -z "${BUILD_IN_CLUSTER:-}" ]]; then
+    lib::step "Setting up internal registry..."
 
-lib::require_cmd podman
+    lib::require_cmd podman
 
-_REGISTRY=$(lib::get_registry_hostname)
-if [[ -z "$_REGISTRY" ]]; then
-    lib::ensure_registry_route
+    _REGISTRY=$(lib::get_registry_hostname)
+    if [[ -z "$_REGISTRY" ]]; then
+        lib::ensure_registry_route
+    fi
+
+    podman login --tls-verify=false -u kubeadmin -p "$(oc whoami -t)" "${_REGISTRY}" >&2
+    lib::log_success "Logged into registry: ${_REGISTRY}"
 fi
-
-podman login --tls-verify=false -u kubeadmin -p "$(oc whoami -t)" "${_REGISTRY}" >&2
-lib::log_success "Logged into registry: ${_REGISTRY}"
 
 # -- Resolve custom images ----------------------------------------------------
 
 lib::step "Resolving agentic-skills image..."
 
-SKILLS_IMAGE=$(lib::detect_registry_image agentic-skills "${AGENTIC_NAMESPACE}") || {
-    lib::log_error "agentic-skills imagestream not found. Push the image first."
-    exit 1
-}
+if [[ -z "${SKILLS_IMAGE:-}" ]]; then
+    SKILLS_IMAGE=$(lib::detect_registry_image agentic-skills "${AGENTIC_NAMESPACE}") || {
+        lib::log_error "agentic-skills imagestream not found. Push the image first."
+        exit 1
+    }
+fi
 lib::log_success "Skills image: ${SKILLS_IMAGE}"
 
 CONSOLE_PLUGIN_NS="openshift-cluster-update-console-plugin"
 
 lib::step "Resolving cluster-update-console-plugin image..."
 
-CONSOLE_PLUGIN_IMAGE=$(lib::detect_registry_image cluster-update-console-plugin "${CONSOLE_PLUGIN_NS}") || {
-    lib::log_error "cluster-update-console-plugin imagestream not found. Run install-cluster-update-console.sh first."
-    exit 1
-}
+if [[ -z "${CONSOLE_PLUGIN_IMAGE:-}" ]]; then
+    CONSOLE_PLUGIN_IMAGE=$(lib::detect_registry_image cluster-update-console-plugin "${CONSOLE_PLUGIN_NS}") || {
+        lib::log_error "cluster-update-console-plugin imagestream not found. Run install-cluster-update-console.sh first."
+        exit 1
+    }
+fi
 lib::log_success "Console plugin image: ${CONSOLE_PLUGIN_IMAGE}"
 
 # -- Extract release payload ---------------------------------------------------
@@ -220,17 +231,32 @@ EOF
 
 # -- Build CVO binaries --------------------------------------------------------
 
-lib::step "Building CVO binaries (linux/amd64)..."
+if [[ -n "${BUILD_IN_CLUSTER:-}" ]]; then
+    # Binaries are compiled inside the OpenShift build (see Dockerfile.dev).
+    VERSION_OVERRIDE=$(git -C "${CVO_DIR}" describe --abbrev=8 --dirty --always)
+    BIN_SRC="/build/_output/linux/amd64"
+    BUILD_STAGE="FROM docker.io/library/golang:1.26 AS build
+WORKDIR /build
+COPY . .
+RUN GOOS=linux GOARCH=amd64 CGO_ENABLED=0 VERSION_OVERRIDE=${VERSION_OVERRIDE} hack/build-go.sh
+"
+    COPY_FROM="--from=build "
+else
+    lib::step "Building CVO binaries (linux/amd64)..."
 
-(
-    cd "${CVO_DIR}"
-    export GOOS=linux GOARCH=amd64
-    # shellcheck source=/dev/null
-    source hack/build-info.sh
-    CGO_ENABLED=0 hack/build-go.sh
-)
+    (
+        cd "${CVO_DIR}"
+        export GOOS=linux GOARCH=amd64
+        # shellcheck source=/dev/null
+        source hack/build-info.sh
+        CGO_ENABLED=0 hack/build-go.sh
+    )
 
-VERSION_OVERRIDE=$(cd "${CVO_DIR}" && source hack/build-info.sh >&2 && echo "${VERSION_OVERRIDE}")
+    VERSION_OVERRIDE=$(cd "${CVO_DIR}" && source hack/build-info.sh >&2 && echo "${VERSION_OVERRIDE}")
+    BIN_SRC="_output/linux/amd64"
+    BUILD_STAGE=""
+    COPY_FROM=""
+fi
 lib::log_success "Built CVO binaries: ${VERSION_OVERRIDE}"
 
 # -- Generate Dockerfile.dev ---------------------------------------------------
@@ -243,8 +269,8 @@ if [[ "${HAS_VERIFICATION}" == "true" ]]; then
 fi
 
 cat > "${DOCKERFILE_DEV}" <<DOCKERFILE
-FROM registry.access.redhat.com/ubi9/ubi-minimal:latest
-COPY _output/linux/amd64/cluster-version-operator _output/linux/amd64/cluster-version-operator-tests.gz /usr/bin/
+${BUILD_STAGE}FROM registry.access.redhat.com/ubi9/ubi-minimal:latest
+COPY ${COPY_FROM}${BIN_SRC}/cluster-version-operator ${BIN_SRC}/cluster-version-operator-tests.gz /usr/bin/
 COPY install /manifests
 COPY vendor/github.com/openshift/api/config/v1/zz_generated.crd-manifests/0000_00_cluster-version-operator_* /manifests/
 COPY vendor/github.com/openshift/api/operator/v1alpha1/zz_generated.crd-manifests/0000_00_cluster-version-operator_* /manifests/
@@ -261,16 +287,23 @@ lib::log_success "Generated Dockerfile.dev (version: ${CLUSTER_VERSION}, ${TAG_C
 
 lib::step "Building and pushing container image..."
 
-IMAGE_TAG="cluster-version-operator:${VERSION_OVERRIDE}"
-podman build -t "${IMAGE_TAG}" -f "${DOCKERFILE_DEV}" --no-cache "${CVO_DIR}" >&2
+if [[ -n "${BUILD_IN_CLUSTER:-}" ]]; then
+    lib::build_in_cluster origin-cluster-version-operator "${CVO_DIR}" "$(basename "${DOCKERFILE_DEV}")" \
+        "${CVO_DEV_PROJECT}" latest >/dev/null
+    oc tag "${CVO_DEV_PROJECT}/origin-cluster-version-operator:latest" \
+        "${CVO_DEV_PROJECT}/origin-cluster-version-operator:${VERSION_OVERRIDE}" >&2
+else
+    IMAGE_TAG="cluster-version-operator:${VERSION_OVERRIDE}"
+    podman build -t "${IMAGE_TAG}" -f "${DOCKERFILE_DEV}" --no-cache "${CVO_DIR}" >&2
 
-podman push --tls-verify=false \
-    "${IMAGE_TAG}" \
-    "${_REGISTRY}/${CVO_DEV_PROJECT}/origin-cluster-version-operator:${VERSION_OVERRIDE}" >&2
-podman push --tls-verify=false \
-    "${IMAGE_TAG}" \
-    "${_REGISTRY}/${CVO_DEV_PROJECT}/origin-cluster-version-operator:latest" >&2
-lib::log_success "Pushed to ${_REGISTRY}/${CVO_DEV_PROJECT}/origin-cluster-version-operator:{${VERSION_OVERRIDE},latest}"
+    podman push --tls-verify=false \
+        "${IMAGE_TAG}" \
+        "${_REGISTRY}/${CVO_DEV_PROJECT}/origin-cluster-version-operator:${VERSION_OVERRIDE}" >&2
+    podman push --tls-verify=false \
+        "${IMAGE_TAG}" \
+        "${_REGISTRY}/${CVO_DEV_PROJECT}/origin-cluster-version-operator:latest" >&2
+fi
+lib::log_success "Image: ${CVO_DEV_PROJECT}/origin-cluster-version-operator:{${VERSION_OVERRIDE},latest}"
 
 # -- Patch CVO deployment -----------------------------------------------------
 

@@ -148,6 +148,45 @@ $("remove-graph").onclick = async () => {
   res.ok ? followLog("Remove mock graph") : alert(await res.text());
 };
 
+let cvoReport = null;
+
+/** A component can be skipped only if the current release already has its image. */
+function updateBuildRows() {
+  const has = { skills: cvoReport?.skillsImage, plugin: cvoReport?.consolePluginImage };
+  for (const key of ["skills", "plugin"]) {
+    const cb = document.querySelector(`#build-rows tr[data-key=${key}] input[type=checkbox]`);
+    cb.disabled = !has[key];
+    if (!has[key]) {
+      cb.checked = true;
+      cb.title = "Not in the current release, so it must be built";
+    }
+  }
+}
+
+/** Reads the form; returns null (after alerting) when a selected PR number is invalid. */
+function buildRequest() {
+  const req = {};
+  for (const row of document.querySelectorAll("#build-rows tr[data-key]")) {
+    const enabled = row.querySelector("input[type=checkbox]").checked;
+    const usePR = row.querySelector("input[type=radio]:checked").value === "pr";
+    const pr = usePR ? row.querySelector("input.pr").value.trim() : "";
+    if (enabled && usePR && !/^[0-9]+$/.test(pr)) {
+      alert(`Enter a PR number for ${row.children[1].textContent}`);
+      return null;
+    }
+    req[row.dataset.key] = { enabled, pr };
+  }
+  return req;
+}
+
+function startBuild() {
+  const req = buildRequest();
+  if (!req) return;
+  if (!confirm("DEV ONLY: this replaces the cluster's CVO with a build from source. " +
+    "Never do this on a production or customer-facing demo cluster. Continue?")) return;
+  startStep("api/steps/build", "Build & install", JSON.stringify(req));
+}
+
 const short = (img) => (img ? `<code>${img.length > 70 ? img.slice(0, 70) + "…" : img}</code>` : "");
 
 /** Renders the CVO requirement checks with advice for anything missing. */
@@ -160,6 +199,8 @@ async function loadCVOCheck() {
     return;
   }
   const r = await res.json();
+  cvoReport = r;
+  updateBuildRows();
   const v5 = parseInt(r.version, 10) >= 5;
   const rows = [
     ["Cluster version 5.x or later", v5, r.version],
@@ -189,6 +230,9 @@ async function loadCVOCheck() {
 }
 
 $("cvo-recheck").onclick = loadCVOCheck;
+$("build-install").onclick = startBuild;
+document.querySelectorAll("#build-rows input.pr").forEach((input) =>
+  (input.onfocus = () => (input.closest("td").querySelector("input[value=pr]").checked = true)));
 $("cvo-restart").onclick = () => {
   if (confirm("Restart the Cluster Version Operator now? It will be down for about a minute.")) {
     startStep("api/cvo/restart", "Restart CVO");

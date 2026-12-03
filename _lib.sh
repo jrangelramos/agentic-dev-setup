@@ -141,6 +141,12 @@ lib::ensure_registry_route() {
 
 lib::setup_registry() {
     local ns="${1:-${AGENTIC_NAMESPACE}}"
+    _INTERNAL_REGISTRY="image-registry.openshift-image-registry.svc:5000"
+    if [[ -n "${BUILD_IN_CLUSTER:-}" ]]; then
+        lib::ensure_namespace "${ns}"
+        lib::log_info "BUILD_IN_CLUSTER set — images are built by OpenShift builds (no podman)"
+        return 0
+    fi
     lib::require_cmd podman
 
     _REGISTRY=$(lib::get_registry_hostname)
@@ -207,7 +213,7 @@ lib::build_local() {
 # Build + push
 # ---------------------------------------------------------------------------
 lib::build_and_push() {
-    local name="$1" source_dir="$2" containerfile="${3:-}"
+    local name="$1" source_dir="$2" containerfile="${3:-}" ns="${4:-${AGENTIC_NAMESPACE}}"
 
     if [[ -z "$containerfile" ]]; then
         if [[ -f "${source_dir}/Dockerfile" ]]; then
@@ -220,14 +226,19 @@ lib::build_and_push() {
         fi
     fi
 
-    local push_img="${_REGISTRY}/${AGENTIC_NAMESPACE}/${name}:dev"
-    local internal_img="${_INTERNAL_REGISTRY}/${AGENTIC_NAMESPACE}/${name}:dev"
+    if [[ -n "${BUILD_IN_CLUSTER:-}" ]]; then
+        lib::build_in_cluster "${name}" "${source_dir}" "${containerfile}" "${ns}"
+        return 0
+    fi
+
+    local push_img="${_REGISTRY}/${ns}/${name}:dev"
+    local internal_img="${_INTERNAL_REGISTRY}/${ns}/${name}:dev"
 
     lib::log_info "Building ${name} from ${source_dir}/${containerfile}..."
     podman build -t "${push_img}" -f "${source_dir}/${containerfile}" "${source_dir}" >&2
 
     # Ensure imagestream exists so the push target is valid.
-    oc create imagestream "${name}" -n "${AGENTIC_NAMESPACE}" >/dev/null 2>&1 || true
+    oc create imagestream "${name}" -n "${ns}" >/dev/null 2>&1 || true
 
     lib::log_info "Pushing ${push_img}..."
     podman push --tls-verify=false "${push_img}" >&2
@@ -236,6 +247,48 @@ lib::build_and_push() {
 
     # Return the in-cluster image reference.
     printf '%s' "${internal_img}"
+}
+
+# ---------------------------------------------------------------------------
+# Build in the cluster (OpenShift binary build, no podman)
+# ---------------------------------------------------------------------------
+# Uploads source_dir to an OpenShift Docker-strategy build that pushes
+# <ns>/<name>:<tag> to the internal registry. Prints the in-cluster image.
+# Builds run in BUILD_NAMESPACE (default cvo-dev): target namespaces may deny
+# all egress (e.g. the console plugin namespace), which would hang the build.
+lib::build_in_cluster() {
+    local name="$1" source_dir="$2" containerfile="$3" ns="$4" tag="${5:-dev}"
+    local build_ns="${BUILD_NAMESPACE:-cvo-dev}"
+    lib::ensure_namespace "${ns}"
+    lib::ensure_namespace "${build_ns}"
+    oc create imagestream "${name}" -n "${ns}" >/dev/null 2>&1 || true
+    if [[ "${ns}" != "${build_ns}" ]]; then
+        oc policy add-role-to-user system:image-builder \
+            "system:serviceaccount:${build_ns}:builder" -n "${ns}" >/dev/null
+    fi
+    oc apply -f - >&2 <<YAML
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: ${name}
+  namespace: ${build_ns}
+spec:
+  source:
+    type: Binary
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: ${containerfile}
+  output:
+    to:
+      kind: ImageStreamTag
+      namespace: ${ns}
+      name: ${name}:${tag}
+YAML
+    lib::log_info "Building ${name} in ${build_ns} from ${source_dir}/${containerfile}..."
+    oc start-build "${name}" -n "${build_ns}" --from-dir="${source_dir}" --follow --wait >&2
+    lib::log_success "${name} → ${ns}/${name}:${tag}"
+    printf '%s' "image-registry.openshift-image-registry.svc:5000/${ns}/${name}:${tag}"
 }
 
 # ---------------------------------------------------------------------------

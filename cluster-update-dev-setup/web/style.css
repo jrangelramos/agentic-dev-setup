@@ -33,5 +33,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 #graph-preview { background: #f0f0f0; padding: 12px; border-radius: 6px; max-height: 300px; overflow: auto; font-size: 0.8rem; }
 #cvo-checks { border-collapse: collapse; width: 100%; margin: 12px 0; }
 #cvo-checks td { padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+.danger { background: #faeae8; border-left: 4px solid #c9190b; color: #7d1007; padding: 10px 14px; margin-bottom: 12px; }
+#build-rows { border-collapse: collapse; width: 100%; margin: 12px 0; }
+#build-rows th, #build-rows td { padding: 8px; border-bottom: 1px solid #eee; text-align: left; }
+#build-rows .ref label { display: inline; font-weight: normal; margin: 0 8px 0 0; }
 #log-panel { margin-top: 16px; }
 #log { background: #151515; color: #e0e0e0; padding: 12px; border-radius: 6px; max-height: 420px; overflow: auto; font-size: 0.8rem; white-space: pre-wrap; }

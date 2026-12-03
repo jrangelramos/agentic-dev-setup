@@ -15,12 +15,13 @@ RUN curl -sSL https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable/o
     | tar -xz -C /out oc
 
 FROM registry.access.redhat.com/ubi9/ubi-minimal
-RUN microdnf install -y bash jq gettext python3 openssl tar gzip findutils \
+RUN microdnf install -y bash jq gettext python3 openssl tar gzip findutils git-core \
     && microdnf clean all
 COPY --from=build /out/oc /usr/local/bin/oc
 COPY --from=build /out/server /usr/local/bin/cluster-update-dev-setup
 COPY --from=build /out/lightspeed-agentic-operator /opt/lightspeed-agentic-operator
-COPY _lib.sh install-agentic-operator.sh configure-llm.sh /opt/agentic-dev-setup/
+COPY _lib.sh install-agentic-operator.sh configure-llm.sh \
+     install-skills.sh install-cluster-update-console.sh install-cvo.sh /opt/agentic-dev-setup/
 COPY templates/ /opt/agentic-dev-setup/templates/
 ENV HOME=/tmp \
     SCRIPTS_DIR=/opt/agentic-dev-setup \

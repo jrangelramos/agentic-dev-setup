@@ -54,6 +54,7 @@ func main() {
 	mux.HandleFunc("DELETE /api/graph", app.handleGraphDelete)
 	mux.HandleFunc("GET /api/cvo", app.handleCVOCheck)
 	mux.HandleFunc("POST /api/cvo/restart", app.handleCVORestart)
+	mux.HandleFunc("POST /api/steps/build", app.handleBuild)
 
 	log.Printf("listening on http://%s", *addr)
 	log.Fatal(http.ListenAndServe(*addr, mux))
