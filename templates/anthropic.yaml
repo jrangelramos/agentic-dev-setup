@@ -1,0 +1,49 @@
+apiVersion: agentic.openshift.io/v1alpha1
+kind: LLMProvider
+metadata:
+  name: anthropic
+spec:
+  type: Anthropic
+  anthropic:
+    url: "${ANTHROPIC_BASE_URL}"
+    credentialsSecret:
+      name: llm-creds-anthropic
+---
+apiVersion: agentic.openshift.io/v1alpha1
+kind: Agent
+metadata:
+  name: default
+spec:
+  llmProvider:
+    name: anthropic
+  model: "${ANTHROPIC_MODEL}"
+  timeouts:
+    analysisSeconds: 300
+    executionSeconds: 600
+    verificationSeconds: 300
+---
+apiVersion: agentic.openshift.io/v1alpha1
+kind: Agent
+metadata:
+  name: smart
+spec:
+  llmProvider:
+    name: anthropic
+  model: "${ANTHROPIC_MODEL}"
+  timeouts:
+    analysisSeconds: 300
+    executionSeconds: 600
+    verificationSeconds: 300
+---
+apiVersion: agentic.openshift.io/v1alpha1
+kind: Agent
+metadata:
+  name: fast
+spec:
+  llmProvider:
+    name: anthropic
+  model: "${ANTHROPIC_MODEL}"
+  timeouts:
+    analysisSeconds: 300
+    executionSeconds: 600
+    verificationSeconds: 300

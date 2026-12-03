@@ -3,6 +3,7 @@
 #
 # Usage:
 #   ./config-llm.sh --openai
+#   ./config-llm.sh --anthropic
 #   ./config-llm.sh --vertex-anthropic
 #   ./config-llm.sh --vertex-google
 
@@ -21,6 +22,7 @@ Usage:
 
 Providers:
   --openai              OpenAI (direct API key)
+  --anthropic           Anthropic API (direct API key, custom base URL)
   --vertex-anthropic    Anthropic models via Google Cloud Vertex AI
   --vertex-google       Google models via Google Cloud Vertex AI
 
@@ -29,6 +31,12 @@ Required environment variables:
   --openai:
     OPENAI_API_KEY              OpenAI API key
     OPENAI_MODEL                Model name (default: gpt-5.4)
+
+  --anthropic:
+    ANTHROPIC_API_KEY           Anthropic API key
+    ANTHROPIC_BASE_URL          Anthropic API endpoint (http/https URL)
+    ANTHROPIC_MODEL             Model name (default: claude-opus-5-5)
+    ANTHROPIC_AUTH_TOKEN        Optional bearer token (added to secret only if set)
 
   --vertex-anthropic / --vertex-google:
     VERTEX_PROJECT              GCP project ID
@@ -82,6 +90,7 @@ PROVIDER=""
 case "${1:-}" in
     -h|--help)          usage; exit 0 ;;
     --openai)           PROVIDER="openai" ;;
+    --anthropic)        PROVIDER="anthropic" ;;
     --vertex-anthropic) PROVIDER="vertex-anthropic" ;;
     --vertex-google)    PROVIDER="vertex-google" ;;
     *)
@@ -118,6 +127,30 @@ case "${PROVIDER}" in
         lib::step "Applying LLMProvider + Agent CR (OpenAI)..."
         envsubst < "${SCRIPT_DIR}/templates/openai.yaml" | oc apply -f -
         lib::log_success "LLMProvider 'openai' and Agent applied"
+        ;;
+
+    anthropic)
+        lib::require_var ANTHROPIC_API_KEY
+        lib::require_var ANTHROPIC_BASE_URL
+        export ANTHROPIC_BASE_URL
+        export ANTHROPIC_MODEL="${ANTHROPIC_MODEL:-claude-opus-5-5}"
+
+        secret_args=(--from-literal=ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY}")
+        if [[ -n "${ANTHROPIC_AUTH_TOKEN:-}" ]]; then
+            secret_args+=(--from-literal=ANTHROPIC_AUTH_TOKEN="${ANTHROPIC_AUTH_TOKEN}")
+            lib::log_info "Including ANTHROPIC_AUTH_TOKEN in secret"
+        fi
+
+        lib::step "Creating Anthropic credentials secret..."
+        oc create secret generic llm-creds-anthropic \
+            -n "${AGENTIC_NAMESPACE}" \
+            "${secret_args[@]}" \
+            --dry-run=client -o yaml | oc apply -f -
+        lib::log_success "Secret llm-creds-anthropic created"
+
+        lib::step "Applying LLMProvider + Agent CR (Anthropic)..."
+        envsubst < "${SCRIPT_DIR}/templates/anthropic.yaml" | oc apply -f -
+        lib::log_success "LLMProvider 'anthropic' and Agent applied"
         ;;
 
     vertex-anthropic)
