@@ -35,7 +35,7 @@ BUILD_ONLY=1 ./install-all.sh
 ./install-lightspeed.sh
 ./install-agentic-operator.sh
 ./install-cluster-update-console.sh
-./configure-llm.sh --vertex-anthropic   # or --vertex-google, --openai
+./configure-llm.sh --vertex-anthropic   # or --vertex-google, --openai, --anthropic
 ./ols-configure-llm.sh --vertex-anthropic  # or --vertex-google, --openai
 
 # Dev CVO with agenticrun controller (optional, standalone)
@@ -67,6 +67,7 @@ FORCE=1 ./uninstall.sh
 
 **`templates/`** — Kubernetes CR templates with `${ENV_VAR}` placeholders processed by `envsubst`:
 - `openai.yaml` — LLMProvider + Agent for OpenAI (direct API key)
+- `anthropic.yaml` — LLMProvider + Agent for Anthropic API (direct API key, custom base URL)
 - `vertex-anthropic.yaml` — LLMProvider + Agent for Anthropic models via Vertex AI
 - `vertex-google.yaml` — LLMProvider + Agent for Google models via Vertex AI
 - `approvalpolicy-manual.yaml` — cluster-scoped ApprovalPolicy requiring manual approval at all stages
@@ -90,6 +91,10 @@ FORCE=1 ./uninstall.sh
 | `VERTEX_MODEL_PROVIDER` | no | `Google` |
 | `OPENAI_API_KEY` | for openai provider | — |
 | `OPENAI_MODEL` | no | `gpt-5.4` |
+| `ANTHROPIC_API_KEY` | for anthropic provider | — |
+| `ANTHROPIC_BASE_URL` | for anthropic provider | — |
+| `ANTHROPIC_MODEL` | no | `claude-opus-5-5` |
+| `ANTHROPIC_AUTH_TOKEN` | no | unset (added to secret only if set) |
 | `OLS_MODEL` | no | `gpt-5.4` (openai) / `gemini-2.5-flash` (vertex-google) / `claude-opus-4-6` (vertex-anthropic) |
 | `AGENTIC_NAMESPACE` | no | `openshift-lightspeed` |
 | `SANDBOX_MODE` | no | `bare-pod` |
