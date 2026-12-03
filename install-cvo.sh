@@ -234,11 +234,18 @@ EOF
 if [[ -n "${BUILD_IN_CLUSTER:-}" ]]; then
     # Binaries are compiled inside the OpenShift build (see Dockerfile.dev).
     VERSION_OVERRIDE=$(git -C "${CVO_DIR}" describe --abbrev=8 --dirty --always)
+    # The CVO parses its version as semver at startup (pkg/version) and panics
+    # otherwise. Shallow clones have no tags, so describe yields a bare SHA.
+    [[ "${VERSION_OVERRIDE}" == v* ]] || VERSION_OVERRIDE="v0.0.1-dev-g${VERSION_OVERRIDE}"
     BIN_SRC="/build/_output/linux/amd64"
+    # oc start-build --from-dir does not upload .git, but hack/build-go.sh needs
+    # a git repo; create a throwaway one. The real commit is in VERSION_OVERRIDE.
     BUILD_STAGE="FROM docker.io/library/golang:1.26 AS build
 WORKDIR /build
 COPY . .
-RUN GOOS=linux GOARCH=amd64 CGO_ENABLED=0 VERSION_OVERRIDE=${VERSION_OVERRIDE} hack/build-go.sh
+RUN git init -q && git add -A \\
+    && git -c user.name=dev -c user.email=dev@localhost commit -qm 'dev build ${VERSION_OVERRIDE}' \\
+    && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 VERSION_OVERRIDE=${VERSION_OVERRIDE} hack/build-go.sh
 "
     COPY_FROM="--from=build "
 else
