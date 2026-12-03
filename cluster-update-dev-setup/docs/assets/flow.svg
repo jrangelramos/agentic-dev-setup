@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="80" viewBox="0 0 640 80" font-family="sans-serif" font-size="14">
+  <g fill="#e7f1fa" stroke="#0066cc">
+    <rect x="10" y="20" width="130" height="40" rx="6"/>
+    <rect x="170" y="20" width="130" height="40" rx="6"/>
+    <rect x="330" y="20" width="130" height="40" rx="6"/>
+    <rect x="490" y="20" width="130" height="40" rx="6"/>
+  </g>
+  <g text-anchor="middle" fill="#151515">
+    <text x="75" y="45">1. Guide</text>
+    <text x="235" y="45">2. Operator</text>
+    <text x="395" y="45">3. LLM</text>
+    <text x="555" y="45">4. Mock graph</text>
+  </g>
+  <g stroke="#0066cc" stroke-width="2">
+    <line x1="140" y1="40" x2="170" y2="40"/>
+    <line x1="300" y1="40" x2="330" y2="40"/>
+    <line x1="460" y1="40" x2="490" y2="40"/>
+  </g>
+</svg>
