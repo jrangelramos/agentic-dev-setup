@@ -1,0 +1,183 @@
+# ### INSTRUCTIONS: ###
+#
+# 1) Paste into the OpenShift console: "+" (top right) → Import YAML → Create.
+#    The app will build and start as soon as build is completed, around ~2 minutes.
+#
+# 2) Then open: Networking → Routes → cluster-update-dev-setup (namespace cvo-dev).
+#    Wait for the route to be ready, then click the link. You will be prompted to log in.
+#
+# DEV-ONLY: the app runs with cluster-admin. Access is limited by the
+# OpenShift login to users who can create ClusterRoleBindings.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cvo-dev
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cluster-update-dev-setup
+  namespace: cvo-dev
+  labels:
+    app.kubernetes.io/name: cluster-update-dev-setup
+  annotations:
+    serviceaccounts.openshift.io/oauth-redirectreference.primary: '{"kind":"OAuthRedirectReference","apiVersion":"v1","reference":{"kind":"Route","name":"cluster-update-dev-setup"}}'
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cluster-update-dev-setup
+  labels:
+    app.kubernetes.io/name: cluster-update-dev-setup
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+- kind: ServiceAccount
+  name: cluster-update-dev-setup
+  namespace: cvo-dev
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: cluster-update-dev-setup
+  namespace: cvo-dev
+  labels:
+    app.kubernetes.io/name: cluster-update-dev-setup
+---
+# Builds the app image in the cluster from GitHub; runs once on creation.
+# To update later: Builds → BuildConfigs → cluster-update-dev-setup → Start build.
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: cluster-update-dev-setup
+  namespace: cvo-dev
+  labels:
+    app.kubernetes.io/name: cluster-update-dev-setup
+spec:
+  source:
+    type: Git
+    git:
+      uri: https://github.com/jrangelramos/agentic-dev-setup
+      ref: main
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: cluster-update-dev-setup/Containerfile
+  output:
+    to:
+      kind: ImageStreamTag
+      name: cluster-update-dev-setup:latest
+  triggers:
+  - type: ConfigChange
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cluster-update-dev-setup
+  namespace: cvo-dev
+  labels:
+    app.kubernetes.io/name: cluster-update-dev-setup
+  annotations:
+    # Rolls out the app whenever a build pushes a new image.
+    image.openshift.io/triggers: >-
+      [{"from":{"kind":"ImageStreamTag","name":"cluster-update-dev-setup:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"app\")].image"},
+      {"from":{"kind":"ImageStreamTag","name":"cluster-update-dev-setup:latest"},"fieldPath":"spec.template.spec.initContainers[?(@.name==\"cookie-secret\")].image"}]
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cluster-update-dev-setup
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cluster-update-dev-setup
+    spec:
+      serviceAccountName: cluster-update-dev-setup
+      initContainers:
+      # Keeps the login-cookie secret in a Secret so sessions survive pod restarts.
+      - name: cookie-secret
+        image: image-registry.openshift-image-registry.svc:5000/cvo-dev/cluster-update-dev-setup:latest
+        command:
+        - bash
+        - -ec
+        - |
+          S=cluster-update-dev-setup-cookie
+          oc get secret "$S" -n cvo-dev >/dev/null 2>&1 \
+            || oc create secret generic "$S" -n cvo-dev --from-literal=secret="$(openssl rand -hex 16)"
+          oc extract "secret/$S" -n cvo-dev --keys=secret --to=/cookie --confirm
+        volumeMounts:
+        - name: cookie
+          mountPath: /cookie
+      containers:
+      - name: app
+        image: image-registry.openshift-image-registry.svc:5000/cvo-dev/cluster-update-dev-setup:latest
+        args: ["--addr=127.0.0.1:8080"]
+      - name: oauth-proxy
+        image: image-registry.openshift-image-registry.svc:5000/openshift/oauth-proxy:v4.4
+        args:
+        - --provider=openshift
+        - --https-address=:8443
+        - --http-address=
+        - --upstream=http://localhost:8080
+        - --openshift-service-account=cluster-update-dev-setup
+        - '--openshift-sar={"group":"rbac.authorization.k8s.io","resource":"clusterrolebindings","verb":"create"}'
+        - --tls-cert=/etc/tls/private/tls.crt
+        - --tls-key=/etc/tls/private/tls.key
+        - --cookie-secret-file=/cookie/secret
+        ports:
+        - containerPort: 8443
+          name: https
+        readinessProbe:
+          httpGet:
+            path: /oauth/healthz
+            port: 8443
+            scheme: HTTPS
+        volumeMounts:
+        - name: tls
+          mountPath: /etc/tls/private
+        - name: cookie
+          mountPath: /cookie
+      volumes:
+      - name: tls
+        secret:
+          secretName: cluster-update-dev-setup-tls
+      - name: cookie
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cluster-update-dev-setup
+  namespace: cvo-dev
+  labels:
+    app.kubernetes.io/name: cluster-update-dev-setup
+  annotations:
+    service.beta.openshift.io/serving-cert-secret-name: cluster-update-dev-setup-tls
+spec:
+  selector:
+    app.kubernetes.io/name: cluster-update-dev-setup
+  ports:
+  - name: https
+    port: 443
+    targetPort: 8443
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: cluster-update-dev-setup
+  namespace: cvo-dev
+  labels:
+    app.kubernetes.io/name: cluster-update-dev-setup
+spec:
+  to:
+    kind: Service
+    name: cluster-update-dev-setup
+  port:
+    targetPort: https
+  tls:
+    termination: reencrypt
+    insecureEdgeTerminationPolicy: Redirect

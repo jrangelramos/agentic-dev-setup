@@ -14,8 +14,8 @@ NAME=cluster-update-dev-setup
 
 lib::require_oc_login
 
-lib::step "Applying deploy/${NAME}.yaml..."
-oc apply -f "${APP_DIR}/deploy/${NAME}.yaml" >&2
+lib::step "Applying deploy/setup.yaml..."
+oc apply -f "${APP_DIR}/deploy/setup.yaml" >&2
 
 lib::step "Building in the cluster from ${REPO_DIR}..."
 oc start-build "${NAME}" -n "${NS}" --from-dir="${REPO_DIR}" --follow --wait >&2
