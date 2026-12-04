@@ -1,6 +1,18 @@
-# Paste into the OpenShift console: "+" (top right) → Import YAML → Create.
-# The cluster then builds the app from GitHub (main) and starts it: ~3-5 minutes.
-# Then open: Networking → Routes → cluster-update-dev-setup (namespace cvo-dev).
+# FAST install: uses a pre-built image from quay.io, so there is no in-cluster
+# build. 
+#
+# ### INSTRUCTIONS: ###
+#
+# 1) Paste into the OpenShift console: "+" (top right) → Import YAML → Create.
+#    The app starts as soon as the image is pulled: ~1 minute.
+#
+# 2) Then open: Networking → Routes → cluster-update-dev-setup (namespace cvo-dev).
+#    Wait for the route to be ready, then click the link. You will be prompted to log in.
+#
+# 
+# To pin a specific version, replace the two image references below
+# (quay.io/jefframos/cluster-update-dev-setup:latest) with an @sha256:... digest
+# printed by hack/publish.sh.
 #
 # DEV-ONLY: the app runs with cluster-admin. Access is limited by the
 # OpenShift login to users who can create ClusterRoleBindings.
@@ -34,40 +46,6 @@ subjects:
   name: cluster-update-dev-setup
   namespace: cvo-dev
 ---
-apiVersion: image.openshift.io/v1
-kind: ImageStream
-metadata:
-  name: cluster-update-dev-setup
-  namespace: cvo-dev
-  labels:
-    app.kubernetes.io/name: cluster-update-dev-setup
----
-# Builds the app image in the cluster from GitHub; runs once on creation.
-# To update later: Builds → BuildConfigs → cluster-update-dev-setup → Start build.
-apiVersion: build.openshift.io/v1
-kind: BuildConfig
-metadata:
-  name: cluster-update-dev-setup
-  namespace: cvo-dev
-  labels:
-    app.kubernetes.io/name: cluster-update-dev-setup
-spec:
-  source:
-    type: Git
-    git:
-      uri: https://github.com/jrangelramos/agentic-dev-setup
-      ref: main
-  strategy:
-    type: Docker
-    dockerStrategy:
-      dockerfilePath: cluster-update-dev-setup/Containerfile
-  output:
-    to:
-      kind: ImageStreamTag
-      name: cluster-update-dev-setup:latest
-  triggers:
-  - type: ConfigChange
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -75,11 +53,6 @@ metadata:
   namespace: cvo-dev
   labels:
     app.kubernetes.io/name: cluster-update-dev-setup
-  annotations:
-    # Rolls out the app whenever a build pushes a new image.
-    image.openshift.io/triggers: >-
-      [{"from":{"kind":"ImageStreamTag","name":"cluster-update-dev-setup:latest"},"fieldPath":"spec.template.spec.containers[?(@.name==\"app\")].image"},
-      {"from":{"kind":"ImageStreamTag","name":"cluster-update-dev-setup:latest"},"fieldPath":"spec.template.spec.initContainers[?(@.name==\"cookie-secret\")].image"}]
 spec:
   replicas: 1
   strategy:
@@ -96,7 +69,7 @@ spec:
       initContainers:
       # Keeps the login-cookie secret in a Secret so sessions survive pod restarts.
       - name: cookie-secret
-        image: image-registry.openshift-image-registry.svc:5000/cvo-dev/cluster-update-dev-setup:latest
+        image: quay.io/jefframos/cluster-update-dev-setup@sha256:ceec95f0f60610daf60514c08c3ba1a8d7aa5aabdc0dd94a5d76b25f4ca12de5
         command:
         - bash
         - -ec
@@ -110,7 +83,7 @@ spec:
           mountPath: /cookie
       containers:
       - name: app
-        image: image-registry.openshift-image-registry.svc:5000/cvo-dev/cluster-update-dev-setup:latest
+        image: quay.io/jefframos/cluster-update-dev-setup@sha256:ceec95f0f60610daf60514c08c3ba1a8d7aa5aabdc0dd94a5d76b25f4ca12de5
         args: ["--addr=127.0.0.1:8080"]
       - name: oauth-proxy
         image: image-registry.openshift-image-registry.svc:5000/openshift/oauth-proxy:v4.4
