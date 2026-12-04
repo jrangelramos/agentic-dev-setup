@@ -92,7 +92,11 @@ async function loadGraphCurrent() {
   }
   graphCluster = await res.json();
   $("graph-current").textContent = graphCluster.version;
-  $("prefix").value = graphCluster.version.split(".").slice(0, 2).join(".");
+  // Seed the prefix with the cluster's major.minor only if the user hasn't
+  // typed anything yet; never overwrite what they entered.
+  if (!$("prefix").value) {
+    $("prefix").value = graphCluster.version.split(".").slice(0, 2).join(".");
+  }
   updateCIWarning();
 }
 
@@ -137,7 +141,7 @@ async function previewGraph() {
 
 document.querySelectorAll("input[name=source]").forEach((r) => (r.onchange = () => { updateCIWarning(); searchVersions(); }));
 $("search").onclick = searchVersions;
-$("prefix").onkeydown = (e) => e.key === "Enter" && searchVersions();
+$("prefix").onkeydown = (e) => { if (e.key === "Enter") searchVersions(); };
 $("versions").onchange = updateSelectedCount;
 $("preview").onclick = previewGraph;
 $("deploy-graph").onclick = () =>
@@ -250,6 +254,6 @@ showProviderFields();
 
 refreshStatus();
 loadGuide();
-loadGraphCurrent().then(searchVersions);
+loadGraphCurrent();
 loadCVOCheck();
 resumeRun();
