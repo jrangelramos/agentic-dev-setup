@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Uninstall all agentic dev components.
+# Uninstall Lightspeed agentic components (leaves cluster-update-console-plugin and CVO untouched).
 #
 # Delegates to the agentic-operator's quickstart uninstall.sh if available,
 # otherwise cleans up manually.
@@ -17,7 +17,7 @@ source "${SCRIPT_DIR}/_lib.sh"
 
 usage() {
     cat <<EOF
-Uninstall all agentic dev components.
+Uninstall Lightspeed agentic components (cluster-update-console-plugin and CVO are left untouched).
 
 Usage:
   ./uninstall.sh
@@ -34,6 +34,18 @@ lib::dev_disclaimer
 lib::subheading "Uninstall Agentic Stack"
 
 lib::require_cmd oc
+
+# List installed agenticrun* CRD names (e.g. agenticruns.agentic.openshift.io).
+agenticrun_crds() {
+    oc get crd -o name 2>/dev/null \
+        | sed 's|^customresourcedefinition.apiextensions.k8s.io/||' \
+        | grep -E '^agenticrun[a-z]*\.agentic\.openshift\.io$' || true
+}
+
+# List resource kinds (plural) of the installed agenticrun* CRDs.
+agenticrun_kinds() {
+    agenticrun_crds | cut -d. -f1
+}
 
 UPSTREAM_UNINSTALL=""
 if dir=$(lib::resolve_sibling AGENTIC_OPERATOR_DIR lightspeed-agentic-operator); then
@@ -64,7 +76,7 @@ if [[ "${FORCE:-}" != "1" ]]; then
 fi
 
 lib::step "Deleting custom resources..."
-for kind in proposals proposalapprovals analysisresults executionresults verificationresults escalationresults; do
+for kind in $(agenticrun_kinds) analysisresults executionresults verificationresults escalationresults; do
     oc delete "${kind}" --all -n "${AGENTIC_NAMESPACE}" --ignore-not-found 2>/dev/null || true
 done
 oc delete agents --all --ignore-not-found 2>/dev/null || true
@@ -78,14 +90,6 @@ for secret in llm-creds-vertex llm-creds-openai llm-creds-azure llm-creds-bedroc
     oc delete secret "${secret}" -n "${AGENTIC_NAMESPACE}" --ignore-not-found 2>/dev/null || true
 done
 lib::log_success "Secrets deleted"
-
-lib::step "Removing cluster-update-console-plugin..."
-if helm status cluster-update-console-plugin -n "${AGENTIC_NAMESPACE}" >/dev/null 2>&1; then
-    helm uninstall cluster-update-console-plugin -n "${AGENTIC_NAMESPACE}" || true
-    lib::log_success "cluster-update-console-plugin removed"
-else
-    lib::log_info "cluster-update-console-plugin not installed — skipping"
-fi
 
 lib::step "Deleting webhook resources..."
 oc delete mutatingwebhookconfiguration agentic-operator-mutating-webhook --ignore-not-found 2>/dev/null || true
@@ -110,8 +114,7 @@ for crd in \
     escalationresults.agentic.openshift.io \
     executionresults.agentic.openshift.io \
     llmproviders.agentic.openshift.io \
-    proposalapprovals.agentic.openshift.io \
-    proposals.agentic.openshift.io \
+    $(agenticrun_crds) \
     verificationresults.agentic.openshift.io; do
     oc delete crd "${crd}" --ignore-not-found --timeout=30s 2>/dev/null || true
 done
