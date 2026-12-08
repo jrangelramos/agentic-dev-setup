@@ -69,7 +69,7 @@ spec:
       initContainers:
       # Keeps the login-cookie secret in a Secret so sessions survive pod restarts.
       - name: cookie-secret
-        image: quay.io/jefframos/cluster-update-dev-setup@sha256:0ed7f5427a086493ead771b80bdfd2c04e7123763ce0453091a064c6b4656f46
+        image: quay.io/jefframos/cluster-update-dev-setup@sha256:40a03453f0a4a5089826e79dd567c6272aaf34b4132d1a1e2be6303865a7e5dd
         command:
         - bash
         - -ec
@@ -83,7 +83,7 @@ spec:
           mountPath: /cookie
       containers:
       - name: app
-        image: quay.io/jefframos/cluster-update-dev-setup@sha256:0ed7f5427a086493ead771b80bdfd2c04e7123763ce0453091a064c6b4656f46
+        image: quay.io/jefframos/cluster-update-dev-setup@sha256:40a03453f0a4a5089826e79dd567c6272aaf34b4132d1a1e2be6303865a7e5dd
         args: ["--addr=127.0.0.1:8080"]
       - name: oauth-proxy
         image: image-registry.openshift-image-registry.svc:5000/openshift/oauth-proxy:v4.4
