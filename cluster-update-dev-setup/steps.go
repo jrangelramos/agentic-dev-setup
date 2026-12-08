@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -38,8 +39,17 @@ func (a *App) startTask(w http.ResponseWriter, name string, task Task) bool {
 	return true
 }
 
+// handleOperator installs the agentic operator, then restarts the CVO.
 func (a *App) handleOperator(w http.ResponseWriter, r *http.Request) {
-	a.startTask(w, "Install operator", scriptTask("install-agentic-operator.sh", []string{"SKIP_BUILD=1"}))
+	install := scriptTask("install-agentic-operator.sh", []string{"SKIP_BUILD=1"})
+	restart := a.cvoClient().Restart
+	a.startTask(w, "Install operator", func(ctx context.Context, log io.Writer) error {
+		if err := install(ctx, log); err != nil {
+			return err
+		}
+		fmt.Fprintln(log, "\n=> Restarting the CVO...")
+		return restart(ctx, log)
+	})
 }
 
 // llmFields lists, per provider flag of configure-llm.sh, the env vars the form may set.

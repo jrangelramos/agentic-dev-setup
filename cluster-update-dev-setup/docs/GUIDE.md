@@ -4,7 +4,7 @@ This page walks you through setting up the **Cluster Update agentic stack** on t
 Follow the tabs at the top, from left to right:
 
 1. **Guide** — you are here.
-2. **Operator** — click *Install operator* and wait for ✅.
+2. **Operator** — click *Install operator* and wait for ✅. It also restarts the CVO at the end.
 3. **LLM** — choose your AI provider and paste your key.
 4. **Mock graph** — pick the OpenShift versions to offer as fake upgrades.
 

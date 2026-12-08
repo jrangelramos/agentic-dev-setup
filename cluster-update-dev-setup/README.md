@@ -69,7 +69,7 @@ In the console, project **cvo-dev**:
 |---|---|
 | `main.go`, `kube.go` | HTTP server, routes, cluster client (in-cluster, or local kubeconfig for dev) |
 | `runner.go`, `logs.go` | One-step-at-a-time runner, log streaming via Server-Sent Events |
-| `steps.go` | Operator and LLM steps: run `install-agentic-operator.sh` / `configure-llm.sh` |
+| `steps.go` | Operator and LLM steps: run `install-agentic-operator.sh` (then restart the CVO) / `configure-llm.sh` |
 | `status.go` | Installed-state checks shown in the top bar |
 | `guide.go`, `docs/` | Guide page: `docs/GUIDE.md` (+ `docs/assets/`) rendered to HTML |
 | `graph.go`, `mockgraph/` | Native reimplementation of `deploy-mock-graph.sh` (the script is interactive) |
