@@ -8,17 +8,23 @@
 </head>
 <body>
   <header>
-    <h1>Cluster Update Dev Setup</h1>
+    <div class="brand">
+      <div class="brand-mark">CU</div>
+      <div>
+        <h1>Cluster Update Dev Setup <span class="badge-dev">DEV</span></h1>
+        <span class="brand-sub">Lightspeed agentic stack installer</span>
+      </div>
+    </div>
     <ul id="status"></ul>
   </header>
 
   <nav>
-    <button data-tab="guide" class="active">1. Guide</button>
-    <button data-tab="operator">2. Operator</button>
-    <button data-tab="llm">3. LLM</button>
-    <button data-tab="graph">4. Mock graph</button>
-    <button data-tab="cvo">5. CVO check</button>
-    <button data-tab="build">6. Build &amp; install</button>
+    <button data-tab="guide" class="active"><span class="num">1</span>Guide</button>
+    <button data-tab="operator"><span class="num">2</span>Operator</button>
+    <button data-tab="llm"><span class="num">3</span>LLM</button>
+    <button data-tab="graph"><span class="num">4</span>Mock graph</button>
+    <button data-tab="cvo"><span class="num">5</span>CVO check</button>
+    <button data-tab="build"><span class="num">6</span>Build &amp; install</button>
   </nav>
 
   <main>
@@ -98,7 +104,7 @@
       <label for="prefix">Version starts with</label>
       <div class="row">
         <input type="text" id="prefix">
-        <button id="search">Search</button>
+        <button id="search" class="secondary-neutral">Search</button>
       </div>
 
       <div id="versions"></div>
