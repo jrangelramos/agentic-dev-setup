@@ -13,12 +13,13 @@ async function api(url, opts) {
 
 async function refreshStatus() {
   const s = await (await api("api/status")).json();
-  const mark = (ok) => (ok ? "✅" : "⬜");
+  const chip = (ok, label, meta = "") =>
+    `<li class="${ok ? "ok" : ""}"><span class="dot"></span>${label}${meta && ` <span class="meta">${meta}</span>`}</li>`;
   $("status").innerHTML = `
-    <li>Cluster ${s.clusterVersion || "?"}</li>
-    <li>${mark(s.operator)} Operator</li>
-    <li>${mark(s.llmProviders.length)} LLM ${s.llmProviders.join(", ")}</li>
-    <li>${mark(s.mockGraph)} Mock graph</li>`;
+    <li>Cluster <span class="meta">${s.clusterVersion || "?"}</span></li>
+    ${chip(s.operator, "Operator")}
+    ${chip(s.llmProviders.length, "LLM", s.llmProviders.join(", "))}
+    ${chip(s.mockGraph, "Mock graph")}`;
 }
 
 function showTab(name) {
@@ -216,7 +217,8 @@ async function loadCVOCheck() {
     ["Cluster Update console plugin running", r.pluginDeployed, ""],
   ];
   $("cvo-checks").innerHTML = rows
-    .map(([name, ok, detail]) => `<tr><td>${ok ? "✅" : "❌"}</td><td>${name}</td><td class="hint">${detail}</td></tr>`)
+    .map(([name, ok, detail]) =>
+      `<tr><td><span class="check ${ok ? "ok" : "fail"}">${ok ? "✓" : "✕"}</span></td><td>${name}</td><td class="hint">${detail}</td></tr>`)
     .join("");
 
   const advice = [];
